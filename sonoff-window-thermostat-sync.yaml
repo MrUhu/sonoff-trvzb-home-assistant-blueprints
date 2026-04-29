@@ -1,5 +1,5 @@
 blueprint:
-  name: Sonoff TRVZB - Window/Thermostat Synchronization
+  name: Sonoff TRVZB - Disable on open windows (bentolor v1.2)
   description: >
     Monitors a window sensor and forces the Sonoff 'Window Open' switch to stay active.
     Includes a customizable notification message.
@@ -17,6 +17,18 @@ blueprint:
         entity:
           domain: switch
           multiple: true
+    sonoff_target_hvac_mode:
+      name: Target mode for thermostats
+      description: Defines if the thermostats should follow the defined, static target temperature ('heat') or the internal weekly schedule ('auto').
+      selector:
+        select:
+          options:
+            - label: Follow static target temperature ('heat')
+              value: heat
+            - label: Follow TVRZB-internal schedule ('auto')
+              value: auto
+            - label: Keep it disabled ('off')
+              value: "off"
     sonoff_thermostats:
       name: Sonoff Thermostats
       description: The actual climate entities for your Sonoff thermostats that should stop heating.
@@ -156,7 +168,7 @@ action:
             target:
               entity_id: !input sonoff_thermostats
             data:
-              hvac_mode: heat
+              hvac_mode: !input sonoff_target_hvac_mode
 
       # ACTION A: Sonoff Window Open Switch prematurely turned off (original logic check)
       - conditions:
@@ -178,12 +190,19 @@ action:
           - repeat:
               for_each: !input notify_devices
               sequence:
-                - service: notify.mobile_app
+                - action: notify.send_message
+                  target:
+                    device_id: "{{ repeat.item }}"
                   data:
-                    message: !input custom_message
                     title: "Window still open"
-                    target:
-                      device: "{{ repeat.item }}"
+                    message: !input custom_message
+                    data:
+                      push:
+                        sound:
+                          name: default
+                          cricital: 1
+                      channel: alarm_stream
+                      importance: high
 
       # ACTION B: Room temperature dropped below cold threshold (new temperature-based logic)
       - conditions:
@@ -208,12 +227,20 @@ action:
                   {% endif %}
                 {% endfor %}
                 {{ coldest }}
+          # Send notification to each selected device
           - repeat:
               for_each: !input notify_devices
               sequence:
-                - service: notify.mobile_app
+                - action: notify.send_message
+                  target:
+                    device_id: "{{ repeat.item }}"
                   data:
-                    message: !input cold_room_message
                     title: "Room too cold, close window!"
-                    target:
-                      device: "{{ repeat.item }}"
+                    message: !input cold_room_message
+                    data:
+                      push:
+                        sound:
+                          name: default
+                          cricital: 1
+                      channel: alarm_stream
+                      importance: high
