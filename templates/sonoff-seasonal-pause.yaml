@@ -1,0 +1,24 @@
+template:
+  - binary_sensor:
+      - name: "Sonoff TRVZB - Seasonal Pause"
+        unique_id: heating_season_active
+        device_class: running
+        state: >
+          {% set current_month = now().month %}
+          {% set threshold = 20 %}
+          {% set outside_temp = states('weather.your_weather_entity') | float(0) %}
+          
+          {# Season logic: ON during Sep, Oct, Nov, Dec, Jan, Feb #}
+          {% set is_heating_season = current_month >= 9 or current_month <= 2 %}
+          
+          {# Temperature logic: ON if temp is below threshold #}
+          {% set is_below_threshold = outside_temp < threshold %}
+          
+          {# Final Result: Both must be true for the heat to be 'ON' #}
+          {{ is_heating_season and is_below_threshold }}
+        icon: >
+          {% if is_state('binary_sensor.heating_season_active', 'on') %}
+            mdi:radiator
+          {% else %}
+            mdi:radiator-off
+          {% endif %}
